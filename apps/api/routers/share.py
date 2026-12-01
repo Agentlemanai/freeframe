@@ -58,6 +58,7 @@ from ..services.downloads import (
 from ..services.crypto_service import encrypt_password, decrypt_password
 from .hls_proxy import create_hls_token
 from ..models.project import Project, ProjectRole
+from ..ext import visibility as ext_visibility  # fork: hidden assets
 from ..tasks.email_tasks import send_share_email
 from ..tasks.celery_app import send_task_safe
 from ..config import settings
@@ -1270,6 +1271,7 @@ def get_share_link_activity(
     offset = (page - 1) * per_page
     activities = db.query(ShareLinkActivity).filter(
         ShareLinkActivity.share_link_id == link.id,
+        *ext_visibility.activity_filter(db, project_id, current_user),  # fork: no hidden asset's name to a client
     ).order_by(ShareLinkActivity.created_at.desc()).offset(offset).limit(per_page).all()
     return activities
 

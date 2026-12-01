@@ -411,17 +411,35 @@ def publish_version(
     publish, the comments the team found fixed are resolved."""
     version, asset = _version(db, version_id)
     user = _require_manager(db, asset.project_id, actor)
-    ext = db.get(VersionExt, version.id)
-    if version.visibility == visibility.PUBLIC:
-        return _meta_response(db, version, ext)
-    if version.processing_status != ProcessingStatus.ready:
+    outcome, left = publish_one(db, version, asset, user, force=force)
+    if outcome == "not_ready":
         raise HTTPException(status_code=409, detail="This version is not ready to be shown yet")
-    left = fixcheck.unchecked_count(db, version)
-    if left and not force:
+    if outcome == "unchecked":
         raise HTTPException(status_code=409, detail={
             "code": "fix_check_incomplete", "unchecked": left,
             "message": f"{left} earlier comment{'s' if left != 1 else ''} not checked on this version yet",
         })
+    if outcome == "published":
+        _done(db, asset.project_id)
+        announce_published(asset, version)
+    return _meta_response(db, version, db.get(VersionExt, version.id))
+
+
+def publish_one(db: Session, version: AssetVersion, asset: Asset, user: User, *, force: bool) -> tuple[str, int]:
+    """Publish one version to the client, in the session, without committing.
+
+    Returns (outcome, unchecked comments): "already" public, "not_ready",
+    "unchecked" (fix check incomplete and not forced) or "published". The
+    caller commits with `_done` and then calls `announce_published`. The
+    manager check is the caller's."""
+    if version.visibility == visibility.PUBLIC:
+        return "already", 0
+    if version.processing_status != ProcessingStatus.ready:
+        return "not_ready", 0
+    left = fixcheck.unchecked_count(db, version)
+    if left and not force:
+        return "unchecked", left
+    ext = db.get(VersionExt, version.id)
     resolved = fixcheck.resolve_on_publish(db, version)
     closed = comment_tasks.close_on_publish(db, version, resolved, user)
     version.visibility = visibility.PUBLIC
@@ -435,13 +453,15 @@ def publish_version(
         "resolved_comment_ids": resolved, "unchecked_comments": left,
         "approved_task_ids": closed["approved"], "cancelled_task_ids": closed["cancelled"],
     })
-    _done(db, asset.project_id)
+    return "published", left
+
+
+def announce_published(asset: Asset, version: AssetVersion) -> None:
+    """After the commit: the client's screens learn there is something new to load."""
     live.forget_version(version.id)
-    # The client's screens learn there is something new to load.
-    event_service.publish_sync(asset.project_id, "version_published", {
+    event_service.publish_sync(live.asset_channel_key(asset.project_id, asset), "version_published", {
         "asset_id": str(asset.id), "version_id": str(version.id),
     })
-    return _meta_response(db, version, ext)
 
 
 # ── Comment feed: a video's comments with frames, and as marker files ─────────
@@ -567,7 +587,7 @@ def set_comment_visibility(
     # On the client channel in both directions: a client's screen has to drop a
     # comment that became internal, and load one that became visible. The
     # payload is ids only, of a comment they could see before or can see now.
-    event_service.publish_sync(asset.project_id, "comment_visibility_changed", {
+    event_service.publish_sync(live.asset_channel_key(asset.project_id, asset), "comment_visibility_changed", {
         "asset_id": str(asset.id), "comment_id": str(comment.id),
     })
     return {"comment_id": str(comment.id), "visibility": body.visibility, "changed": [str(c) for c in changed]}
@@ -902,3 +922,10 @@ def revoke_gateway_token(token_id: uuid.UUID, db: Session = Depends(get_db), act
     if row.revoked_at is None:
         row.revoked_at = datetime.now(timezone.utc)
         db.commit()
+
+
+# ── Bulk visibility and sharing (ext/bulk.py) ──────────────────────────────────
+
+from .bulk import router as _bulk_router  # noqa: E402
+
+router.include_router(_bulk_router)

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 import uuid
 from datetime import datetime
 from typing import Optional
@@ -62,7 +62,16 @@ class AssetResponse(BaseModel):
     # builder did not compute it. Share responses are their own models and never
     # carry it, so a guest cannot read the team's counts.
     verdict_summary: Optional[VerdictSummary] = None
+    # Fork: "public" (the client may see the asset) or "internal" (the team
+    # only). A client is never sent an internal asset, so it only ever reads
+    # "public" here.
+    visibility: str = "public"
     model_config = {"from_attributes": True}
+
+    @field_validator("visibility", mode="before")
+    @classmethod
+    def _visibility_or_public(cls, v):
+        return v if v in ("public", "internal") else "public"
 
 class AssetUpdate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=255)

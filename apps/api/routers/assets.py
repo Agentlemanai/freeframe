@@ -547,7 +547,11 @@ def update_assignment(
     if "due_date" in body.model_fields_set:
         asset.due_date = body.due_date
 
-    if "assignee_id" in body.model_fields_set and body.assignee_id is not None:
+    if (
+        "assignee_id" in body.model_fields_set
+        and body.assignee_id is not None
+        and ext_visibility.may_see_asset(db, asset, body.assignee_id)  # fork: no word of an internal asset to a client
+    ):
         notification = Notification(
             user_id=body.assignee_id,
             type=NotificationType.assignment,

@@ -42,6 +42,9 @@ class Asset(Base):
     folder_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("folders.id"), nullable=True, index=True)
     due_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     keywords: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True, default=list)
+    # Fork (ext/visibility.py): "public" = the client may see the asset,
+    # "internal" = the team only, with every version and comment on it.
+    visibility: Mapped[str] = mapped_column(String(20), default="public", server_default="public", nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

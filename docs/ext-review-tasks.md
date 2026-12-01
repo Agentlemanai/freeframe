@@ -198,6 +198,51 @@ fix**, comparing the two versions side by side. Internal only.
 Table `ext_fix_checks` (one row per version and comment; no row = not checked),
 migration `e3f9c1d5a7b2_ext_fix_checks.py`.
 
+## Hidden videos and bulk tools
+
+A whole **video** (an asset, with every version and comment on it) can be
+hidden from the client too: `assets.visibility`, `public` or `internal`. A
+folder has no setting of its own. The client tier does not see a folder whose
+videos, its subfolders' included, are all hidden; an empty folder stays
+visible, as upstream. Hidden wins over every share link: a link that includes a
+hidden video, its folder or the whole project simply does not show it, and
+shows it again once it is shown.
+
+The same listener enforces it: a client's query on `assets` leaves out hidden
+ones, a query on `folders` leaves out folders with only hidden videos, and the
+comments and versions of a hidden video are filtered as if they were internal.
+Notifications (comments, mentions, assignment), share-link activity and live
+events about a hidden video stay with the team.
+
+New videos start like their first version: an editor's upload is hidden, an
+owner's is visible. Existing videos stay visible.
+
+Bulk tools (`apps/api/ext/bulk.py`). A selection is asset ids and folder ids
+of one project, or `whole_project`; a folder stands for every live video below it.
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `POST /ext/projects/{id}/bulk/resolve` | team | what a selection stands for: totals, hidden, unpublished newest versions |
+| `POST /ext/projects/{id}/bulk/visibility` | hide: team; show: manager | hide or show every video in the selection; `asset.visibility_changed` event |
+| `POST /ext/projects/{id}/bulk/publish-latest` | manager | publish each video's newest version (`show_assets` also shows hidden videos; `force` skips the fix check); lists what it skipped |
+| `GET /ext/projects/{id}/folder-visibility` | team | per folder: videos below it and how many are hidden (folder badges) |
+| `POST /ext/share-links/{id}/items` | team | add folders and videos to an existing link; what it already shows is skipped |
+| `POST /ext/projects/{id}/share-links/bulk` | team | turn links on or off, access, downloads, versions, expiry, or delete them |
+| `GET /ext/projects/{id}/share-links/hidden` | team | per link: hidden videos it would show |
+| `POST /ext/projects/{id}/bulk/direct-share` (`/remove`) | team | give one person or team direct access to the selection, one email for the lot; or take it away |
+
+In the web app (`components/ext/bulk-visibility.tsx`): an eye-off mark on hidden
+videos and "3 of 12 hidden" on folders; in the selection bar **Select** (only
+hidden / only visible / invert), **Hide**, **Show**, **Publish latest**, **Add
+to link**, **Share with…**; and a toolbar menu with a hidden / visible filter,
+the same actions for the open folder or the whole project, and **Manage share
+links…** for bulk link changes. `apps/api/tests/test_ext_hidden_assets.py`
+reads every client-reachable listing and share route as a client and checks
+that nothing hidden appears; switching the new conditions off makes 72 of its 100 tests fail.
+
+Not live yet: a client's open project page does not drop a video hidden while it
+is open until it reloads (the server already sends `assets_visibility_changed`).
+
 ## Walk-through
 
 `apps/api/scripts/ext_demo.py` walks comment → task → proposed version →
@@ -237,7 +282,17 @@ the source.
 | `apps/web/hooks/use-sse.ts` | a new comment also reaches the extension (its task) |
 | `apps/api/routers/comments.py` | the comment export is split into the route (access) and `build_comment_export` (the file), which the gateway's read path reuses |
 | `apps/web/components/review/compare/compare-overlay.tsx` | with `?check=1` the left column holds the fix check, and starts open |
+| `apps/api/models/asset.py`, `schemas/asset.py` | `assets.visibility` |
+| `apps/api/routers/upload.py` | a new video starts hidden or shown as its first version |
+| `apps/api/routers/assets.py` | no assignment notification about a hidden video to a client |
+| `apps/api/routers/share.py` | share-link activity about a hidden video is not listed to a client |
+| `apps/web/components/projects/asset-grid.tsx`, `asset-card.tsx`, `folder-card.tsx` | slots for the hidden mark, the folder note and the selection bar's extra actions |
+| `apps/web/app/(dashboard)/projects/[id]/page.tsx` | mounts the bulk visibility tools and the filter |
+| `apps/web/types/index.ts` | `Asset.visibility` |
 
 Migration: `apps/api/alembic/versions/e1x7a2b3c4d5_ext_review_tasks_phase1.py`.
 Existing versions become `public`. Existing comments keep their visibility,
 and a reply stored `public` under an internal comment becomes `internal`.
+
+Migration `e4h2c6d8f0a1_ext_asset_visibility.py` adds `assets.visibility`;
+every existing video stays `public`.
