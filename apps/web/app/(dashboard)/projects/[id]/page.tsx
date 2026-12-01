@@ -54,6 +54,11 @@ import {
 } from "@/components/projects/share-link-detail";
 import { NameDialog } from "@/components/projects/name-dialog";
 import { ShareCreateDialog } from "@/components/projects/share-create-dialog";
+import {
+  BulkVisibilityProvider, HiddenMark, SelectionVisibilityActions, VisibilityToolbar,
+  filterByVisibility, folderInfoFor, folderNameIn, useFolderVisibility,
+  type VisibilityFilter,
+} from "@/components/ext/bulk-visibility"; // fork: client visibility in bulk
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useRefetchOnUploadStatus } from "@/hooks/use-upload-refetch";
@@ -322,6 +327,19 @@ export default function ProjectDetailPage() {
   const canManageMembers = currentRole === "owner";
   const canSeeShareLinks = currentRole === "owner" || currentRole === "editor";
   const canComment = currentRole !== "viewer";
+  // Fork: who may hide (the team) and show to the client (owners). The server checks again.
+  const visibilityRights = { team: canShare, manager: currentRole === "owner" };
+
+  // Fork: client visibility (components/ext/bulk-visibility.tsx).
+  const [visibilityFilter, setVisibilityFilter] = React.useState<VisibilityFilter>("all");
+  const folderVisibility = useFolderVisibility(
+    projectId,
+    !showTrash && (currentRole === "owner" || currentRole === "editor"),
+  );
+  const shownAssets = React.useMemo(
+    () => filterByVisibility(assets ?? [], visibilityFilter),
+    [assets, visibilityFilter],
+  );
   // Until the members and the signed-in user have both answered, the role
   // above reads "viewer" without anyone being one. A file dropped then is held
   // rather than refused, and decided once they answer. A 403 from the members
@@ -822,8 +840,23 @@ export default function ProjectDetailPage() {
               )}
             </div>
           ) : (
+            <BulkVisibilityProvider
+              projectId={projectId}
+              rights={visibilityRights}
+              onChanged={() => {
+                mutateAssets();
+                mutateSubfolders();
+                folderVisibility.mutate();
+              }}
+              onDone={(message, isError) => (isError ? toast.error(message) : toast.success(message))}
+            >
             <AssetGrid
-              assets={assets ?? []}
+              assets={shownAssets}
+              assetBadge={(asset) => <HiddenMark asset={asset} />}
+              folderInfo={folderInfoFor(folderVisibility.byId)}
+              selectionExtras={(selection) => (
+                <SelectionVisibilityActions selection={selection} assets={shownAssets} rights={visibilityRights} />
+              )}
               folders={subfolders ?? []}
               currentFolderId={currentFolderId}
               projectId={projectId}
@@ -973,6 +1006,13 @@ export default function ProjectDetailPage() {
                       </Button>
                     </>
                   )}
+                  <VisibilityToolbar
+                    rights={visibilityRights}
+                    currentFolderId={currentFolderId}
+                    currentFolderName={folderNameIn(tree, currentFolderId)}
+                    filter={visibilityFilter}
+                    onFilterChange={setVisibilityFilter}
+                  />
                   {canShare && (
                     <Button
                       variant="secondary"
@@ -1012,6 +1052,7 @@ export default function ProjectDetailPage() {
                 </>
               }
             />
+            </BulkVisibilityProvider>
           )}
         </div>
       </div>

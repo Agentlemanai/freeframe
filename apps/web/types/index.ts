@@ -278,6 +278,8 @@ export interface Asset {
   comment_count?: number;
   /** Verdicts on the latest version, from team listings, which send zeros rather than null. */
   verdict_summary?: VerdictSummary | null;
+  /** Fork: "internal" = hidden from the client. A client is only ever sent "public". */
+  visibility?: 'public' | 'internal';
 }
 
 export interface AssetVersion {

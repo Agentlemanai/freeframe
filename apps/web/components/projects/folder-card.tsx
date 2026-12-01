@@ -105,6 +105,8 @@ interface FolderCardProps {
    *  rather than by the card: only one folder can hold it, so "exactly one
    *  frame is lit" is a property of the state and not of the cards agreeing. */
   fileDragActive?: boolean
+  /** Fork (components/ext): shown after the item count, e.g. "3 of 12 hidden". */
+  extraInfo?: React.ReactNode
   className?: string
 }
 
@@ -122,6 +124,7 @@ export function FolderCard({
   onDropFiles,
   onFileDragOverFolder,
   fileDragActive,
+  extraInfo,
   className,
 }: FolderCardProps) {
   const [isDragOver, setIsDragOver] = useState(false)
@@ -279,6 +282,7 @@ export function FolderCard({
           </div>
           <p className="text-xs text-text-tertiary mt-0.5">
             {folder.item_count} {folder.item_count === 1 ? 'Item' : 'Items'}
+            {extraInfo}
           </p>
         </div>
       </div>

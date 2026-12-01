@@ -94,6 +94,20 @@ interface AssetGridProps {
   /** Esc with `selectionShortcuts`: clear what the page itself has selected
    *  (the asset in the side panel), alongside the grid's own selection. */
   onDeselectAll?: () => void
+  /** Fork (components/ext): a mark before an asset's name, a note after a folder's item count. */
+  assetBadge?: (asset: Asset) => React.ReactNode
+  folderInfo?: (folder: Folder) => React.ReactNode
+  /** Fork (components/ext): more actions in the selection bar. `select` replaces
+   *  the selection, so a tool can pick e.g. every hidden video shown. */
+  selectionExtras?: (selection: GridSelection) => React.ReactNode
+}
+
+/** What `selectionExtras` is handed. */
+export interface GridSelection {
+  assetIds: string[]
+  folderIds: string[]
+  clear: () => void
+  select: (assetIds: string[], folderIds?: string[]) => void
 }
 
 // Grid column classes based on card size
@@ -151,6 +165,9 @@ export function AssetGrid({
   actions,
   selectionShortcuts = false,
   onDeselectAll,
+  assetBadge,
+  folderInfo,
+  selectionExtras,
 }: AssetGridProps) {
   const [selectedAssetIds, setSelectedAssetIds] = React.useState<Set<string>>(new Set())
   const [selectedFolderIds, setSelectedFolderIds] = React.useState<Set<string>>(new Set())
@@ -471,6 +488,7 @@ export function AssetGrid({
                     onDropFiles={shareMode ? undefined : onDropFilesToFolder}
                     onFileDragOverFolder={shareMode ? undefined : onFileDragOverFolder}
                     fileDragActive={!shareMode && fileDragTarget === folder.id}
+                    extraInfo={folderInfo?.(folder)}
                   />
                 </div>
               )
@@ -534,6 +552,7 @@ export function AssetGrid({
                 onRename={onAssetRename ? () => onAssetRename(asset) : undefined}
                 onDelete={onAssetDelete ? () => onAssetDelete(asset) : undefined}
                 contextMenu={selectionMenuFor('asset', asset.id)}
+                titleBadge={assetBadge?.(asset)}
                 onDragStart={(e: React.DragEvent) => {
                   const ids = selectedAssetIds.has(asset.id)
                     ? Array.from(selectedIds)
@@ -616,7 +635,7 @@ export function AssetGrid({
 
                 {/* Name */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{folder.name}</p>
+                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{folder.name}{folderInfo && <span className="text-xs font-normal text-text-tertiary">{folderInfo(folder)}</span>}</p>
                   <p className="text-xs text-text-tertiary mt-0.5">{folder.item_count ?? 0} item{(folder.item_count ?? 0) !== 1 ? 's' : ''}</p>
                 </div>
 
@@ -713,7 +732,7 @@ export function AssetGrid({
                 </div>
                 {/* Name + status */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{asset.name}</p>
+                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{assetBadge?.(asset)}{asset.name}</p>
                 </div>
                 {/* Uploader */}
                 {showUploader && (
@@ -760,7 +779,7 @@ export function AssetGrid({
 
       {/* Bottom selection action bar (Frame.io style) */}
       {!shareMode && totalSelected > 0 && (
-        <div className="sticky bottom-0 z-20 flex items-center gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2.5 shadow-xl">
+        <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-bg-elevated px-4 py-2.5 shadow-xl">
           <button onClick={clearSelection} className="text-text-tertiary hover:text-text-primary transition-colors">
             <X className="h-4 w-4" />
           </button>
@@ -773,6 +792,15 @@ export function AssetGrid({
             </span>
           )}
           <div className="flex-1" />
+          {selectionExtras?.({
+            assetIds: Array.from(selectedAssetIds),
+            folderIds: Array.from(selectedFolderIds),
+            clear: clearSelection,
+            select: (assetIds, folderIds = []) => {
+              setSelectedAssetIds(new Set(assetIds))
+              setSelectedFolderIds(new Set(folderIds))
+            },
+          })}
           {selectionActions.onDelete && (
             <Button variant="ghost" size="sm" className="gap-1.5" onClick={selectionActions.onDelete}>
               <Trash2 className="h-4 w-4" /> Delete

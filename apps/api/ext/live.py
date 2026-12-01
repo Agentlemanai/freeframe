@@ -23,7 +23,19 @@ def channel_key(project_id, *, internal: bool):
 
 
 def comment_channel_key(project_id, comment):
-    return channel_key(project_id, internal=getattr(comment, "visibility", None) == visibility.INTERNAL)
+    """Internal when the comment is, or when its asset is: a public comment on a
+    hidden asset still names the asset."""
+    if getattr(comment, "visibility", None) == visibility.INTERNAL:
+        return channel_key(project_id, internal=True)
+    try:
+        return channel_key(project_id, internal=_asset_is_internal(getattr(comment, "asset_id", None)))
+    except Exception:
+        return channel_key(project_id, internal=True)
+
+
+def asset_channel_key(project_id, asset):
+    """The channel for an event about `asset` when the caller holds it."""
+    return channel_key(project_id, internal=getattr(asset, "visibility", None) == visibility.INTERNAL)
 
 
 def stream_channels(project_id, *, internal: bool) -> list[str]:
@@ -61,15 +73,53 @@ def _version_is_internal(version_id) -> bool:
         return hit[1]
     db = SessionLocal()
     try:
-        found = db.query(AssetVersion.visibility).filter(AssetVersion.id == uuid.UUID(key)).first()
+        found = (
+            db.query(AssetVersion.visibility, AssetVersion.asset_id)
+            .filter(AssetVersion.id == uuid.UUID(key))
+            .first()
+        )
+        # A version with no row has nothing left to give away. A public version
+        # of a hidden asset is as internal as the asset.
+        internal = found is not None and (
+            found[0] != visibility.PUBLIC or visibility.asset_is_internal(db, found[1])
+        )
     finally:
         db.close()
-    # A version with no row has nothing left to give away.
-    internal = found is not None and found[0] != visibility.PUBLIC
     if len(_cache) > 512:
         _cache.clear()
     _cache[key] = (now, internal)
     return internal
+
+
+_asset_cache: dict[str, tuple[float, bool]] = {}
+
+
+def _asset_is_internal(asset_id) -> bool:
+    """Like `_version_is_internal`, for an asset. No id, nothing to hide."""
+    import time
+    from ..database import SessionLocal
+
+    if not asset_id:
+        return False
+    key = str(asset_id)
+    now = time.monotonic()
+    hit = _asset_cache.get(key)
+    if hit is not None and now - hit[0] < _CACHE_SECONDS:
+        return hit[1]
+    db = SessionLocal()
+    try:
+        internal = visibility.asset_is_internal(db, uuid.UUID(key))
+    finally:
+        db.close()
+    if len(_asset_cache) > 512:
+        _asset_cache.clear()
+    _asset_cache[key] = (now, internal)
+    return internal
+
+
+def forget_asset(asset_id) -> None:
+    """Drop the remembered answer, when an asset's visibility changes."""
+    _asset_cache.pop(str(asset_id), None)
 
 
 def forget_version(version_id) -> None:

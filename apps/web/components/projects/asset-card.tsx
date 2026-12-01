@@ -49,6 +49,8 @@ interface AssetCardProps {
   /** Shown on right-click instead of the asset's own menu: the grid passes the
    *  selection's menu when this asset is one of several selected. */
   contextMenu?: React.ReactNode
+  /** Fork (components/ext): a small mark before the name, e.g. "hidden from the client". */
+  titleBadge?: React.ReactNode
   fileSize?: number | null
   // Appearance settings
   showInfo?: boolean
@@ -78,6 +80,7 @@ export function AssetCard({
   loadDownloadOptions,
   onRename,
   onDelete,
+  titleBadge,
   contextMenu,
   fileSize,
   showInfo = true,
@@ -191,6 +194,7 @@ export function AssetCard({
           {/* Title + context menu */}
           <div className="flex items-start justify-between gap-1">
             <p className={cn('text-sm font-medium text-text-primary leading-tight', lineClamp)}>
+              {titleBadge}
               {asset.name}
             </p>
             <DotsMenu items={menuItems}>

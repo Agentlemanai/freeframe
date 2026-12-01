@@ -112,6 +112,9 @@ def initiate_upload(
         created_by=current_user.id,
         visibility=ext_visibility.version_visibility_for(db, body.project_id, current_user),  # fork
     )
+    if body.asset_id is None:
+        # Fork: a new asset starts as hidden or shown as its first version does.
+        asset.visibility = version.visibility
     db.add(version)
     db.flush()
 

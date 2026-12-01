@@ -1,7 +1,10 @@
 """Client / internal visibility, enforced in the database queries.
 
-A comment or a version is either `public` (the client may see it) or
-`internal` (the team only). Who is "the team" is decided per project:
+A comment, a version or a whole asset (a video, with every version and
+comment on it) is either `public` (the client may see it) or `internal` (the
+team only). A folder has no setting of its own: the client tier does not see a
+folder whose videos, its subfolders' included, are all internal. An empty
+folder stays visible, as upstream. Who is "the team" is decided per project:
 
     internal tier   project owner or editor, or an instance admin
     client tier     everyone else who can reach the project: reviewer, viewer,
@@ -10,10 +13,15 @@ A comment or a version is either `public` (the client may see it) or
 
 The rule is not applied by each endpoint. Every request's database session
 carries a *viewer* (`Session.info`), and one `do_orm_execute` listener adds the
-visibility condition to every ORM SELECT that touches `Comment` or
-`AssetVersion`. An endpoint that forgets to filter still cannot return an
-internal row to a client, which is the point: upstream has some sixty queries
-on these two tables and gains more with every release.
+visibility condition to every ORM SELECT that touches `Comment`,
+`AssetVersion`, `Asset` or `Folder`. An endpoint that forgets to filter still
+cannot return an internal row to a client, which is the point: upstream has
+some sixty queries on these tables and gains more with every release. The
+comments and versions of an internal asset are filtered too, so an endpoint
+that reads them by id without loading the asset gives nothing away either.
+
+The conditions are built on the Core tables (`Asset.__table__`, …), not the
+ORM classes, so the listener does not filter its own subqueries.
 
 The viewer of a session:
 
@@ -31,11 +39,12 @@ The viewer of a session:
 import uuid
 from typing import Optional
 
-from sqlalchemy import event, or_, select
+from sqlalchemy import and_, event, not_, or_, select
 from sqlalchemy.orm import Session, with_loader_criteria
 
 from ..models.asset import Asset, AssetVersion
 from ..models.comment import Comment
+from ..models.folder import Folder
 from ..models.project import ProjectMember, ProjectRole
 
 PUBLIC = "public"
@@ -102,29 +111,86 @@ def unbind(db) -> None:
 
 # ── The filter ─────────────────────────────────────────────────────────────────
 
-def _internal_assets(user_id: uuid.UUID):
-    """Ids of the assets in projects where `user_id` is on the internal tier."""
+_assets = Asset.__table__
+_folders = Folder.__table__
+_members = ProjectMember.__table__
+
+
+def _internal_projects(user_id: uuid.UUID):
+    """Ids of the projects where `user_id` is on the internal tier."""
     return (
-        select(Asset.id)
-        .join(ProjectMember, ProjectMember.project_id == Asset.project_id)
+        select(_members.c.project_id)
         .where(
-            ProjectMember.user_id == user_id,
-            ProjectMember.deleted_at.is_(None),
-            ProjectMember.role.in_(INTERNAL_ROLES),
+            _members.c.user_id == user_id,
+            _members.c.deleted_at.is_(None),
+            _members.c.role.in_(INTERNAL_ROLES),
         )
     )
 
 
+def _internal_assets(user_id: uuid.UUID):
+    """Ids of the assets in projects where `user_id` is on the internal tier."""
+    return select(_assets.c.id).where(_assets.c.project_id.in_(_internal_projects(user_id)))
+
+
+def _hidden_assets():
+    """Ids of the assets switched to internal, live or not."""
+    return select(_assets.c.id).where(_assets.c.visibility == INTERNAL)
+
+
+def _folders_above(seed, name: str):
+    """`seed`'s folder ids and every folder above them."""
+    up = seed.cte(name, recursive=True)
+    parent = _folders.alias(f"{name}_parent")
+    return up.union(
+        select(parent.c.parent_id.label("id"))
+        .select_from(parent.join(up, parent.c.id == up.c.id))
+        .where(parent.c.parent_id.is_not(None))
+    )
+
+
+def _hidden_folders():
+    """Ids of the folders whose live assets, subfolders' included, are all
+    internal: at least one internal asset below, and no public one.
+
+    Only projects that have an internal asset at all are walked for public
+    assets, so a project that never hides anything costs one index lookup.
+    """
+    live_hidden = and_(
+        _assets.c.visibility == INTERNAL,
+        _assets.c.deleted_at.is_(None),
+        _assets.c.folder_id.is_not(None),
+    )
+    with_hidden = select(_assets.c.project_id).where(live_hidden)
+    hidden_up = _folders_above(select(_assets.c.folder_id.label("id")).where(live_hidden), "ext_hidden_up")
+    shown_up = _folders_above(
+        select(_assets.c.folder_id.label("id")).where(
+            _assets.c.visibility != INTERNAL,
+            _assets.c.deleted_at.is_(None),
+            _assets.c.folder_id.is_not(None),
+            _assets.c.project_id.in_(with_hidden),
+        ),
+        "ext_shown_up",
+    )
+    return select(hidden_up.c.id).except_(select(shown_up.c.id))
+
+
 def _criteria(viewer):
+    """(comment, version, asset, folder) conditions for this viewer."""
+    hidden_assets = _hidden_assets()
+    comment = and_(Comment.visibility != INTERNAL, Comment.asset_id.not_in(hidden_assets))
+    version = and_(AssetVersion.visibility != INTERNAL, AssetVersion.asset_id.not_in(hidden_assets))
+    asset = Asset.visibility != INTERNAL
+    folder = not_(Folder.id.in_(_hidden_folders()))
     if viewer == _PUBLIC_ONLY:
-        return (
-            Comment.visibility != INTERNAL,
-            AssetVersion.visibility != INTERNAL,
-        )
+        return comment, version, asset, folder
+    projects = _internal_projects(viewer)
     assets = _internal_assets(viewer)
     return (
-        or_(Comment.visibility != INTERNAL, Comment.asset_id.in_(assets)),
-        or_(AssetVersion.visibility != INTERNAL, AssetVersion.asset_id.in_(assets)),
+        or_(comment, Comment.asset_id.in_(assets)),
+        or_(version, AssetVersion.asset_id.in_(assets)),
+        or_(asset, Asset.project_id.in_(projects)),
+        or_(folder, Folder.project_id.in_(projects)),
     )
 
 
@@ -140,10 +206,12 @@ def _apply_visibility(state) -> None:
     viewer = state.session.info.get(_VIEWER_KEY)
     if viewer is None or viewer == _SEE_ALL:
         return
-    comment_rule, version_rule = _criteria(viewer)
+    comment_rule, version_rule, asset_rule, folder_rule = _criteria(viewer)
     state.statement = state.statement.options(
         with_loader_criteria(Comment, comment_rule, include_aliases=True),
         with_loader_criteria(AssetVersion, version_rule, include_aliases=True),
+        with_loader_criteria(Asset, asset_rule, include_aliases=True),
+        with_loader_criteria(Folder, folder_rule, include_aliases=True),
     )
 
 
@@ -218,13 +286,39 @@ def version_visibility_for(db, project_id: uuid.UUID, user) -> str:
     return PUBLIC
 
 
+def asset_is_internal(db, asset_id) -> bool:
+    """Whether the asset is switched to internal, whoever asks. Bookkeeping for
+    notifications and live events: never filtered by the session's viewer."""
+    if asset_id is None:
+        return False
+    row = (
+        db.query(Asset.visibility)
+        .filter(Asset.id == asset_id)
+        .execution_options(**{UNFILTERED: True})
+        .first()
+    )
+    return row is not None and row[0] == INTERNAL
+
+
+def may_see_asset(db, asset, user_or_id) -> bool:
+    """Whether a notification or an email about `asset` may go to this user.
+    Access to the project is the caller's question, as in `may_see_comment`."""
+    if getattr(asset, "visibility", PUBLIC) != INTERNAL:
+        return True
+    user = user_or_id
+    if isinstance(user_or_id, uuid.UUID):
+        from ..models.user import User
+        user = db.query(User).filter(User.id == user_or_id).first()
+    return sees_internal(db, asset.project_id, user)
+
+
 def may_see_comment(db, project_id: uuid.UUID, comment, user_or_id) -> bool:
     """Whether a notification or an email about `comment` may go to this user.
 
     Access to the asset is the caller's question; this one is only about the
     internal tier, so that a client is never told an internal comment exists.
     """
-    if comment.visibility != INTERNAL:
+    if comment.visibility != INTERNAL and not asset_is_internal(db, comment.asset_id):
         return True
     user = user_or_id
     if isinstance(user_or_id, uuid.UUID):
@@ -243,3 +337,12 @@ def share_comment_visibility(db, project_id: uuid.UUID, user, requested: str) ->
     if user is not None and sees_internal(db, project_id, user):
         return comment_visibility_for(db, project_id, user, requested)
     return requested
+
+
+def activity_filter(db, project_id: uuid.UUID, user) -> tuple:
+    """Conditions for a list of `ShareLinkActivity` rows read by `user`: the
+    client tier is not shown rows about a hidden asset, which carry its name."""
+    if sees_internal(db, project_id, user):
+        return ()
+    from ..models.share import ShareLinkActivity
+    return (or_(ShareLinkActivity.asset_id.is_(None), ShareLinkActivity.asset_id.not_in(_hidden_assets())),)
