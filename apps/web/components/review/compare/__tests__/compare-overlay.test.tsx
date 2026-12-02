@@ -1222,3 +1222,61 @@ describe('CompareOverlay scrubber marker keyboard (#170)', () => {
     expect(transportSeekTo).toHaveBeenCalledTimes(1)
   })
 })
+
+// Garlomedia fork: the main panel shows either version's comments (components/ext/compare-comment-tabs.tsx).
+describe('CompareOverlay main panel version switch', () => {
+  function renderPair() {
+    commentsByVersion['v-1'] = [
+      makeComment('old1', 'v-1', { body: 'Logo too small' }),
+      makeComment('old2', 'v-1', { body: 'Cut the second pause', timecode_start: 20 }),
+    ]
+    commentsByVersion['v-3'] = [makeComment('new1', 'v-3', { body: 'Better now' })]
+    return render(
+      <CompareOverlay asset={videoAsset} versions={[makeVersion(1), makeVersion(3)]} rightVersion={makeVersion(3)} onClose={vi.fn()} />,
+    )
+  }
+
+  it('opens on the right version, with both counts on the switch', () => {
+    renderPair()
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['v1 comments2', 'v3 comments1'])
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Better now')).toBeInTheDocument()
+    expect(screen.queryByText('Logo too small')).not.toBeInTheDocument()
+  })
+
+  it('shows the earlier version’s comments in the main panel, and clicking one seeks both pictures there', () => {
+    renderPair()
+    fireEvent.click(screen.getByRole('tab', { name: /v1 comments/ }))
+    expect(screen.getByText('Logo too small')).toBeInTheDocument()
+    expect(screen.queryByText('Better now')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Cut the second pause'))
+    expect(transportSeekTo).toHaveBeenCalledWith(20)
+  })
+
+  it('a comment written while the earlier version is shown goes on that version', async () => {
+    renderPair()
+    fireEvent.click(screen.getByRole('tab', { name: /v1 comments/ }))
+    const textarea = screen.getByPlaceholderText('Leave your comment...')
+    fireEvent.change(textarea, { target: { value: 'still too small' } })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
+    await waitFor(() => expect(textarea).toHaveValue(''))
+    expect(createCommentCalls.map((c) => c.versionId)).toEqual(['v-1'])
+  })
+
+  it('a marker from the earlier version switches the main panel to it', () => {
+    renderPair()
+    fireEvent.click(screen.getByTestId('marker-a-old1'))
+    expect(screen.getByRole('tab', { name: /v1 comments/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Logo too small')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('marker-b-new1'))
+    expect(screen.getByRole('tab', { name: /v3 comments/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('with the left panel open, a left marker leaves the main panel where it is', () => {
+    renderPair()
+    fireEvent.click(screen.getByLabelText('Toggle left comments'))
+    fireEvent.click(screen.getByTestId('marker-a-old1'))
+    expect(screen.getByRole('tab', { name: /v3 comments/ })).toHaveAttribute('aria-selected', 'true')
+  })
+})
