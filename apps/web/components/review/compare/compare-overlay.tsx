@@ -20,6 +20,7 @@ import { VideoFrameConstraint } from '@/components/review/video-player'
 import { ImageFrameConstraint } from '@/components/review/image-frame-constraint'
 import { CommentPanel } from '@/components/review/comment-panel'
 import { CommentInput } from '@/components/review/comment-input'
+import { CompareCommentTabs, topLevelCount } from '@/components/ext/compare-comment-tabs' // Garlomedia fork
 import type { AssetResponse, AssetVersion } from '@/types'
 import { FixCheckPanel, useFixCheckMode } from '@/components/ext/fix-check'
 
@@ -251,6 +252,9 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
   // Garlomedia fork: the fix check lives in the left column, so it opens with it
   const [panelAOpen, setPanelAOpen] = React.useState(fixCheck)
   const [panelBOpen, setPanelBOpen] = React.useState(true)
+  // Garlomedia fork: which version's comments the main (right) panel shows. The
+  // earlier version's notes next to the new picture is how a fix gets checked.
+  const [mainSide, setMainSide] = React.useState<'a' | 'b'>('b')
 
   // Annotation AUTHORING: at most one pane draws at a time (the Fabric canvas is
   // a module-level singleton — a second mounted AnnotationCanvas disposes the
@@ -350,12 +354,14 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
       transport.seekTo(marker.tc + (side === 'a' ? timingA.offset : timingB.offset))
       transport.pause()
       setFocusedCommentId(marker.id)
-      if (side === 'a') setPanelAOpen(true)
-      else setPanelBOpen(true)
+      // Fork: a marker from the version the main panel is not showing switches
+      // it, unless that side's own panel is open already.
+      if (side === 'a' && !panelAOpen) { setMainSide('a'); setPanelBOpen(true) }
+      else if (side === 'b') { setMainSide('b'); setPanelBOpen(true) }
       const comment = (side === 'a' ? sideA : sideB).comments.find((c) => c.id === marker.id)
       showAnnotationFor(side, comment?.annotation?.drawing_data ?? null)
     },
-    [transport, timingA.offset, timingB.offset, setFocusedCommentId, setPanelAOpen, setPanelBOpen, sideA, sideB, showAnnotationFor],
+    [transport, timingA.offset, timingB.offset, setFocusedCommentId, panelAOpen, setPanelBOpen, sideA, sideB, showAnnotationFor],
   )
 
   // Version switch (either pane): offA/offB were calibrated for the OLD pair —
@@ -723,30 +729,45 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
           )}
         </div>
 
-        {/* Right comment panel */}
+        {/* Right comment panel. Fork: shows either version's comments (mainSide). */}
         <aside className={cn('shrink-0 border-l border-border transition-all', panelBOpen ? 'w-80' : 'w-0 overflow-hidden')}>
           {panelBOpen && (
             <div className="flex h-full flex-col">
+              <CompareCommentTabs
+                side={mainSide}
+                onChange={(next) => {
+                  if (next === mainSide) return
+                  setMainSide(next)
+                  setFocusedCommentId(null)
+                  if (drawingSide !== null) setDrawingSide(null)
+                }}
+                labelA={badgeA}
+                labelB={badgeB}
+                countA={topLevelCount(sideA.comments)}
+                countB={topLevelCount(sideB.comments)}
+              />
               <CompareCommentPanel
+                key={mainSide}
                 assetId={asset.id}
-                versionId={right.id}
-                side="b"
+                versionId={mainSide === 'a' ? left.id : right.id}
+                side={mainSide}
                 currentUserId={user?.id}
                 canModerate={canModerate}
-                offset={timingB.offset}
+                offset={mainSide === 'a' ? timingA.offset : timingB.offset}
                 seekTo={transport.seekTo}
                 pause={transport.pause}
                 showAnnotation={showAnnotationFor}
               />
               {canComment && (
               <CommentInput
+                key={`input-${mainSide}`}
                 assetId={asset.id}
                 projectId={asset.project_id}
                 assetType={asset.asset_type}
-                playheadTimeOverride={isVideo ? localTime(transport.t, timingB) : undefined}
+                playheadTimeOverride={isVideo ? localTime(transport.t, mainSide === 'a' ? timingA : timingB) : undefined}
                 disableAnnotations={!canAuthor}
-                annotationActive={drawingSide === 'b'}
-                onToggleAnnotation={() => toggleDrawing('b')}
+                annotationActive={drawingSide === mainSide}
+                onToggleAnnotation={() => toggleDrawing(mainSide)}
                 onPauseVideo={transport.pause}
                 onSubmit={async (
                   body: string,
@@ -759,7 +780,7 @@ export function CompareOverlay({ asset, versions, rightVersion, onClose, canComm
                   visibility?: string,
                   mentionUserIds?: string[],
                 ) => {
-                  await sideB.createComment(
+                  await (mainSide === 'a' ? sideA : sideB).createComment(
                     body,
                     timecodeStart,
                     timecodeEnd,

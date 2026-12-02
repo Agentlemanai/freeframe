@@ -281,7 +281,7 @@ the source.
 | `apps/api/routers/comments.py` (create, reply, share comment, edit, delete) | a comment's event and its task come from `ext/comment_tasks.py`; edits and deletes reach the task |
 | `apps/web/hooks/use-sse.ts` | a new comment also reaches the extension (its task) |
 | `apps/api/routers/comments.py` | the comment export is split into the route (access) and `build_comment_export` (the file), which the gateway's read path reuses |
-| `apps/web/components/review/compare/compare-overlay.tsx` | with `?check=1` the left column holds the fix check, and starts open |
+| `apps/web/components/review/compare/compare-overlay.tsx` | with `?check=1` the left column holds the fix check, and starts open; the right panel switches between both versions' comments (`components/ext/compare-comment-tabs.tsx`) |
 | `apps/api/models/asset.py`, `schemas/asset.py` | `assets.visibility` |
 | `apps/api/routers/upload.py` | a new video starts hidden or shown as its first version |
 | `apps/api/routers/assets.py` | no assignment notification about a hidden video to a client |
