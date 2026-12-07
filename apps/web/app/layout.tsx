@@ -10,6 +10,8 @@ import { withBasePath } from "@/lib/base-path";
 import { logoUrlFromApi } from "@/lib/branding-logo";
 import { serverUploadConcurrency } from "@/lib/runtime-config";
 import "./globals.css";
+// Garlomedia fork: the phone layout, keyed on `data-ff` hooks. After globals.css so it wins a tie with a utility.
+import "./ext-layout.css";
 
 // Rendered per request so the container's environment is read when the server
 // starts serving, not when the image was built. The published web image is one

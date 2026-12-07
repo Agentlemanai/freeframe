@@ -65,6 +65,10 @@ export default function DashboardLayout({
     // pixels off it used to load `file:///...` over the session.
     <div
       className="flex h-dvh overflow-hidden bg-bg-primary pl-safe pr-safe"
+      // Hooks for the phone layout (app/ext-layout.css): the rail is a bar along
+      // the bottom there, and the asset viewer, which needs the height, has none.
+      data-ff="shell"
+      data-ff-bare={isAssetViewer || isSettings ? "" : undefined}
       onDragOver={refuseFileDrag}
       onDrop={refuseFileDrag}
     >
@@ -77,6 +81,7 @@ export default function DashboardLayout({
 
       {/* Main content area */}
       <main
+        data-ff="main"
         className={cn(
           "flex flex-1 flex-col overflow-hidden transition-[margin] duration-200 ease-spring",
           isSettings ? "ml-0" : sidebarCollapsed ? "ml-[52px]" : "ml-[220px]",
@@ -104,7 +109,7 @@ export default function DashboardLayout({
           this one back would restore the send-button collision on exactly the
           widths where the composer is hardest to hit. */}
       {!isAssetViewer && (
-        <PoweredByBadge className="fixed bottom-safe right-safe [--ff-bottom:1rem] [--ff-right:1rem] z-20 rounded-full border border-border bg-bg-elevated/90 px-3 py-1.5 shadow-lg backdrop-blur-sm" />
+        <PoweredByBadge className="fixed bottom-safe right-safe [--ff-bottom:1rem] max-md:[--ff-bottom:4.5rem] [--ff-right:1rem] z-20 rounded-full border border-border bg-bg-elevated/90 px-3 py-1.5 shadow-lg backdrop-blur-sm" />
       )}
 
       <UploadsPanel railCollapsed={sidebarCollapsed} />

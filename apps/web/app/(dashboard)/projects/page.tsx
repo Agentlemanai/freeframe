@@ -345,6 +345,7 @@ export default function ProjectsPage() {
         </div>
 
         <div
+          data-ff="toolbar"
           className={cn(
             "order-last flex w-full items-center gap-1 sm:order-none sm:w-auto",
             // Keeps its space, so nothing shifts when the real labels appear.

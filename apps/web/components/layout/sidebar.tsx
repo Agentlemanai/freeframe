@@ -98,6 +98,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   return (
     <>
       <aside
+        data-ff="rail"
         className={cn(
           'fixed left-0 top-0 z-30 flex h-screen flex-col border-r border-border',
           'bg-bg-secondary transition-[width] duration-200 overflow-hidden',
@@ -106,6 +107,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       >
         {/* Logo */}
         <div
+          data-ff="rail-logo"
           className={cn(
             'flex h-12 items-center shrink-0 border-b border-border',
             collapsed ? 'justify-center px-0' : 'px-4 gap-2.5',
@@ -133,7 +135,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2 px-2 space-y-0.5">
+        <nav data-ff="rail-nav" className="flex-1 overflow-y-auto overflow-x-hidden py-2 px-2 space-y-0.5">
           {navItems.map((item) => {
             const isActive =
               item.href === '/'
@@ -230,10 +232,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </nav>
 
       {/* Bottom section */}
-      <div className="border-t border-border p-2 space-y-1 shrink-0">
+      <div data-ff="rail-foot" className="border-t border-border p-2 space-y-1 shrink-0">
         {/* Instance storage indicator — ring when collapsed, used/limit bar when expanded */}
         {instance && (
-          <div className={cn(collapsed ? 'flex justify-center py-1' : 'px-2.5 py-1.5')}>
+          <div data-ff="rail-extra" className={cn(collapsed ? 'flex justify-center py-1' : 'px-2.5 py-1.5')}>
             {collapsed ? (
               <StorageRing
                 used={instance.storage_used_bytes}
@@ -315,6 +317,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           {/* Collapse toggle */}
           <button
             onClick={onToggle}
+            data-ff="rail-extra"
             className={cn(
               'flex w-full items-center rounded-md text-text-tertiary hover:bg-bg-hover hover:text-text-secondary transition-colors',
               collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2 px-2.5 h-8',

@@ -1,0 +1,315 @@
+/*
+ * Garlomedia fork: the phone layout, a two-line top bar for the asset viewer
+ * below 1024px, and one fix for narrow columns.
+ *
+ * Everything a narrow screen needs is here, in one file of the fork's own, so
+ * an upstream merge has nothing to collide with but the `data-ff` attributes
+ * these rules are keyed on. Loaded after globals.css (app/layout.tsx): a rule
+ * here and a Tailwind utility on the same element are both one class strong,
+ * and the later one wins.
+ *
+ * "Phone" is below 768px, the app's own `md` and the width at which the asset
+ * viewer already swaps its comment column for a sheet. From 768px up only two
+ * parts of this file apply: the short "at every width" one, and the viewer's
+ * top bar up to 1023px (the last block, which says why).
+ *
+ *   shell        the rail becomes a bar along the bottom; the page gets the
+ *                52px back. The asset viewer and settings have no bar.
+ *   panels       notifications and uploads fill the screen above the bar
+ *   header       the breadcrumb keeps the last two steps and cuts them with an
+ *                ellipsis instead of running under the search button
+ *   toolbar      one line that scrolls sideways; nothing wraps mid-label
+ *   cards        10px text is 11px; a card's ⋯ takes a 36px touch
+ *   viewer bar   two lines (also on a tablet): back, name and the navigator;
+ *                then the actions in a strip that scrolls sideways, the rare
+ *                ones as icons on a phone
+ */
+
+/* ── At every width ──────────────────────────────────────────────────────── */
+
+/* A comment's first line is name, age, then number, state and actions. The
+   column is 360px at most (and a phone's width in the sheet), and with the
+   fork's actions on the right a long name pushed the age into three lines
+   ("3 / minutes / ago"). The name is what gives way, with an ellipsis; its
+   full text is in its title. */
+[data-ff="comment-head"] > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3; /* `leading-none` with the overflow cut would clip Ű and g */
+}
+[data-ff="comment-head"] > span:nth-child(2),
+[data-ff="comment-head"] > div {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ── On a phone ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  :root {
+    /* the bar's height; the safe area is added where it is used */
+    --ff-bar: 3.5rem;
+  }
+
+  /* ── Shell ─────────────────────────────────────────────────────────────── */
+
+  [data-ff="rail"] {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    border-right-width: 0;
+    border-top: 1px solid var(--border-primary);
+    padding: 0 max(0.5rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.5rem, env(safe-area-inset-left));
+    transition: none;
+  }
+  [data-ff-bare] [data-ff="rail"],
+  [data-ff="rail-logo"],
+  [data-ff="rail-extra"] {
+    display: none;
+  }
+  [data-ff="rail-nav"] {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    overflow: visible;
+    padding: 0;
+  }
+  [data-ff="rail-foot"] {
+    display: flex;
+    flex: 0 0 25%;
+    justify-content: center;
+    border-top-width: 0;
+    padding: 0;
+  }
+  /* each entry: a 56 x 56 touch, whatever the rail's own (collapsed or not) sizes say */
+  [data-ff="rail-nav"] > *,
+  [data-ff="rail-foot"] > button {
+    flex: none;
+    width: 3.5rem;
+    height: var(--ff-bar);
+    margin: 0 !important; /* space-y-* puts a top margin on every entry but the first */
+    padding: 0;
+    justify-content: center;
+    border-radius: 0.75rem;
+  }
+  [data-ff="rail-nav"] > * > span:not([class*="absolute"]),
+  [data-ff="rail-foot"] > button > div:not(:first-child) {
+    display: none; /* the labels of an expanded rail */
+  }
+  [data-ff="rail-nav"] svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  [data-ff="main"] {
+    margin-left: 0;
+    margin-bottom: calc(var(--ff-bar) + env(safe-area-inset-bottom));
+  }
+  [data-ff-bare] [data-ff="main"] {
+    margin-bottom: 0;
+  }
+
+  /* ── Notifications and uploads ─────────────────────────────────────────── */
+
+  [data-ff="panel"] {
+    --ff-left: 0px;
+    width: 100%;
+    height: auto;
+    bottom: calc(var(--ff-bar) + env(safe-area-inset-bottom));
+    border-right-width: 0;
+  }
+  [data-ff="panel-backdrop"] {
+    left: 0;
+    bottom: calc(var(--ff-bar) + env(safe-area-inset-bottom));
+  }
+
+  /* ── Header ────────────────────────────────────────────────────────────── */
+
+  [data-ff="header"] {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  [data-ff="crumbs"] {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 0.875rem;
+  }
+  /* The trail is link, chevron, link, chevron, current. Keep the last link, its
+     chevron and the current step. */
+  [data-ff="crumbs"] > :not(:nth-last-child(-n + 3)) {
+    display: none;
+  }
+  [data-ff="crumbs"] > a,
+  [data-ff="crumbs"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 2.5rem;
+    line-height: 2.75rem; /* the whole height of the header is the touch */
+  }
+  [data-ff="crumbs"] > a {
+    flex: 0 1 auto;
+  }
+  [data-ff="crumbs"] > span:last-child {
+    flex: 0 2 auto;
+  }
+  [data-ff="crumbs"] > svg {
+    flex: none;
+  }
+  [data-ff="header"] button {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    justify-content: center;
+  }
+
+  /* ── The toolbar over a list of assets ─────────────────────────────────── */
+
+  [data-ff="toolbar"] {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  [data-ff="toolbar"]::-webkit-scrollbar {
+    display: none;
+  }
+  [data-ff="toolbar"] > * {
+    flex-shrink: 0;
+  }
+  [data-ff="toolbar"] > .flex-1 {
+    flex: 1 0 0.5rem; /* the spacer between the two groups */
+  }
+  [data-ff="toolbar"] button {
+    min-height: 2.25rem;
+  }
+
+  /* ── Cards ─────────────────────────────────────────────────────────────── */
+
+  /* 10px is the app's smallest text (file sizes, dates, pills). 11px on a phone. */
+  .text-2xs,
+  [class~="text-[10px]"] {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+  }
+  /* A card's ⋯ is 20px. It keeps its place and takes a 36px touch: the padding
+     grows the box outwards and the margin gives the room back. */
+  [data-ff="cards"] button[aria-haspopup="menu"]:not([class*="absolute"]) {
+    box-sizing: content-box;
+    padding: 0.5rem;
+    margin: -0.5rem;
+    opacity: 1;
+  }
+
+  [data-ff="hide-on-phone"] {
+    display: none;
+  }
+  /* an action that is an icon and a word keeps the icon; its name stays for a screen reader */
+  [data-ff-icon-on-phone] {
+    width: 2.25rem;
+    padding-inline: 0;
+    gap: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+  [data-ff-icon-on-phone] svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* the Share list (pinned under the bar, see below) is the width of the screen */
+  [data-ff="share-menu"] {
+    left: 0.5rem;
+    width: auto;
+  }
+}
+
+/* ── Below 1024px: the asset viewer's top bar ────────────────────────────────
+ *
+ * The bar holds back, name, navigator, version, visibility, publish, fixes,
+ * compare, new version, share and the panel toggle. From 1024px up that fits
+ * in one line. Below it the right-hand group ran off the edge, where nothing
+ * can scroll to it: Share and the toggle on a tablet, everything after the
+ * version on a phone. So below 1024px (where the verdict buttons already have
+ * a row of their own) the bar is two lines.
+ */
+@media (max-width: 1023px) {
+  [data-ff="viewer-bar"] {
+    height: auto;
+    flex-wrap: wrap;
+    padding-inline: 0.5rem;
+  }
+  /* line 1: back and name, then the navigator */
+  [data-ff="viewer-bar"] > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 2.75rem;
+  }
+  [data-ff="viewer-bar"] > :nth-child(2) {
+    height: 2.75rem;
+  }
+  [data-ff="viewer-bar"] > :first-child > a,
+  [data-ff="viewer-bar"] > :nth-child(2) button {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  /* line 2: the actions, in the order they are in, scrolling sideways. The
+     height is fixed: the viewer measures the room left for the picture once. */
+  [data-ff="viewer-bar-actions"] {
+    order: 3;
+    flex: 0 0 calc(100% + 1rem);
+    margin-inline: -0.5rem;
+    height: 2.75rem;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-inline: 0.5rem 0;
+    border-top: 1px solid var(--border-secondary);
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  /* What runs off the right edge fades, so it reads as "more this way". A
+     sticky strip of the bar's own colour, not a mask on the row: a mask would
+     also hide the Share list, which opens from inside this row. */
+  [data-ff="viewer-bar-actions"]::after {
+    content: "";
+    position: sticky;
+    right: 0;
+    flex: none;
+    align-self: stretch;
+    width: 1.5rem;
+    margin-left: -0.5rem;
+    background: linear-gradient(to right, transparent, var(--bg-secondary));
+    pointer-events: none;
+  }
+  /* The Share list opens under its button. In a row that scrolls it would be
+     cut off, so it is pinned under the bar, at the right. */
+  [data-ff="share-menu"] {
+    position: fixed;
+    top: calc(5.5rem + 0.375rem + env(safe-area-inset-top));
+    right: 0.5rem;
+    margin-top: 0;
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+  }
+  [data-ff="viewer-bar-actions"] button {
+    min-height: 2rem;
+  }
+  /* "Version:" before the switcher: the blue "v4" says it */
+  [data-ff="viewer-bar-actions"] [data-ff="hide-on-phone"] {
+    display: none;
+  }
+  [data-ff="viewer-bar-actions"]::-webkit-scrollbar {
+    display: none;
+  }
+  [data-ff="viewer-bar-actions"] > *,
+  [data-ff="viewer-bar-actions"] > * > * {
+    flex-shrink: 0;
+  }
+}

@@ -533,8 +533,8 @@ function CommentItem({
 
         <div className="flex-1 min-w-0">
           {/* Header row */}
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] font-semibold text-text-primary leading-none">
+          <div data-ff="comment-head" className="flex items-center gap-2">
+            <span title={authorName} className="text-[13px] font-semibold text-text-primary leading-none">
               {authorName}
             </span>
             <span className="text-[11px] text-text-tertiary leading-none">
