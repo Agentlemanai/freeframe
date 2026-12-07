@@ -193,6 +193,8 @@ export function ShareDialog({
           className={cn(
             dropdownOpen && "bg-bg-hover",
           )}
+          data-ff-icon-on-phone=""
+          aria-label="Share"
         >
           <Share2 className="h-4 w-4" />
           Share
@@ -200,6 +202,7 @@ export function ShareDialog({
 
         {dropdownOpen && (
           <div
+            data-ff="share-menu"
             className={cn(
               "absolute right-0 top-full mt-1.5 z-50 w-80",
               "rounded-xl border border-border bg-bg-elevated shadow-xl",

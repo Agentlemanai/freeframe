@@ -134,6 +134,7 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
           because Tailwind only generates classes it can find whole. The
           expanded offset is gated at `md` so a phone keeps the drawer on screen. */}
       <div
+        data-ff="panel-backdrop"
         className={cn(
           'fixed top-0 right-0 bottom-0 left-[52px] z-40',
           !railCollapsed && 'md:left-[220px]',
@@ -143,6 +144,7 @@ export function NotificationDrawer({ open, onClose, railCollapsed }: Notificatio
 
       {/* Drawer */}
       <div
+        data-ff="panel"
         className={cn(
           'fixed left-safe [--ff-left:52px] top-0 z-50 h-full w-[380px] border-r border-border bg-bg-primary shadow-2xl flex flex-col pb-safe animate-in slide-in-from-left-2 duration-150',
           !railCollapsed && 'md:[--ff-left:220px]',

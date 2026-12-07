@@ -820,6 +820,7 @@ export function UploadsPanel({
           are spelled out for Tailwind, and the expanded one is gated at `md`
           for the same reason as the panel's offset below. */}
       <div
+        data-ff="panel-backdrop"
         className={cn(
           'fixed top-0 right-0 bottom-0 left-[52px] z-40',
           !railCollapsed && 'md:left-[220px]',
@@ -849,6 +850,7 @@ export function UploadsPanel({
         // what falls off, so the close button and the tab bar would simply be
         // unreachable. The rail only expands by hand and does not persist, so
         // below `md` the panel stays where a collapsed rail puts it.
+        data-ff="panel"
         className={cn(
           'fixed left-safe top-0 z-50 h-dvh w-[380px]',
           '[--ff-left:52px]',

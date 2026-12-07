@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import { cn } from '@/lib/utils'
+import { mergeRefs, useKeepOnScreen } from '@/components/ext/keep-on-screen'
 
 /**
  * One set of menu items, shown two ways: from a ⋯ button (a dropdown) and on
@@ -110,9 +111,12 @@ export const MenuSubContent = React.forwardRef<HTMLDivElement, SubContentProps>(
     const kind = useMenuKind()
     const Portal = kind === 'context' ? ContextMenu.Portal : DropdownMenu.Portal
     const SubContent = kind === 'context' ? ContextMenu.SubContent : DropdownMenu.SubContent
+    // Garlomedia fork: on a phone a submenu has room on neither side of its parent.
+    const keepOnScreen = useKeepOnScreen<HTMLDivElement>()
+    const setRef = React.useMemo(() => mergeRefs(ref, keepOnScreen), [ref, keepOnScreen])
     return (
       <Portal>
-        <SubContent ref={ref} {...props} />
+        <SubContent ref={setRef} {...props} />
       </Portal>
     )
   },

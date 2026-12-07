@@ -597,7 +597,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
   return (
     <div className="absolute inset-0 flex flex-col overflow-hidden">
       {/* ─── Top bar (Frame.io style) ──────────────────────────────────── */}
-      <div className="flex items-center justify-between border-b border-border px-3 h-12 bg-bg-secondary shrink-0">
+      <div data-ff="viewer-bar" className="flex items-center justify-between border-b border-border px-3 h-12 bg-bg-secondary shrink-0">
         {/* Left: back + breadcrumb. The name is the first thing the bar gives
             up; `min-w-7` keeps the back arrow, which at zero width spilled out
             into the centre group and had the navigator drawn over it. */}
@@ -682,7 +682,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
         </div>
 
         {/* Right: version, share, sidebar toggle */}
-        <div className="flex items-center gap-2 shrink-0 flex-1 justify-end">
+        <div data-ff="viewer-bar-actions" className="flex items-center gap-2 shrink-0 flex-1 justify-end">
           {/* Hidden file input for new version upload */}
           <input
             ref={versionFileInputRef}
@@ -721,6 +721,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
                 router.replace(`${pathname}?${p.toString()}`, { scroll: false })
               }}
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs font-medium border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
+              data-ff-icon-on-phone=""
               title="Compare versions"
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
@@ -730,6 +731,7 @@ function ReviewScreenInner({ projectId }: { projectId: string }) {
           <button
             onClick={() => versionFileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-md px-2.5 h-8 text-xs font-medium border border-border text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
+            data-ff-icon-on-phone=""
             title="Upload new version"
           >
             <Upload className="h-3.5 w-3.5" />

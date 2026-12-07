@@ -383,7 +383,7 @@ export function AssetGrid({
   }
 
   return (
-    <div className="flex flex-col gap-3 relative">
+    <div data-ff="cards" className="flex flex-col gap-3 relative">
       {/* ─── Share Selection Mode Bar ──────────────────────────────────── */}
       {shareMode && (
         <div className="flex items-center justify-between rounded-lg border border-accent/30 bg-accent/5 px-4 py-2.5">
@@ -418,7 +418,7 @@ export function AssetGrid({
 
       {/* ─── Navigator Bar (Frame.io style) ─────────────────────────────── */}
       {!shareMode && (
-        <div className="flex items-center gap-1 border-b border-border pb-2.5">
+        <div data-ff="toolbar" className="flex items-center gap-1 border-b border-border pb-2.5">
           {/* Left group: Appearance + Fields + Sort */}
           <AppearancePopover />
 
