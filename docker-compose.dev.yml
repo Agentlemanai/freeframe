@@ -207,7 +207,7 @@ services:
     command: celery -A apps.api.tasks.celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
 
   web:
-    image: node:20-alpine
+    image: node:22.24.0-alpine
     working_dir: /app
     ports:
       - "3000:3000"
